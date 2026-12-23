@@ -1,0 +1,44 @@
+{
+  "_about": "Rows written by this project for tools/make_table_pak.py. Not game data: the original tables are lost, so every value here is ours, added because the client needs it. Format: {TABLE: {row name: {COLUMN: value}}}. Keys starting with _ are ignored, except \"_struct\", which names the row struct of a table that is not one of the client's EPSTableType tables (the key is then its path under /Game/GameData/tabledata/). Columns left out keep the struct default.",
+
+  "LOADING_TEXT": {
+    "_why": "Title screen (UPSCDNTitleWidget::InitPSOLoading) picks rows with GROUP_ID == 101 and crashes if there are none.",
+    "1": { "GROUP_ID": 101, "PROB": 100, "TOPIC": "MFR Revival", "DESC": "Private server test build." }
+  },
+
+  "LOADING_PAGE": {
+    "_why": "Same function: needs at least one row whose LOADING_VALUE has 2+ characters. The client loads /Game/UMG/Textures/PS_Textures/Loading_Image/<value>; a missing image is only logged.",
+    "1": { "LOADING_TYPE": 1, "LOADING_VALUE": "Loading_01" }
+  },
+
+  "Etc/COMMON_RESOURCE_TABLE_LIST": {
+    "_why": "Game instance (0x37be508): one row per EPSCommonResourceType, named NORMAL_TYPE / SOUND_TYPE / ICON_TYPE, pointing at a table of COMMON_RESOURCE rows. The three table names below are ours.",
+    "_struct": "COMMON_RESOURCE",
+    "NORMAL_TYPE": { "OBJECT_PATH": "/Game/GameData/tabledata/COMMON_RESOURCE.COMMON_RESOURCE" },
+    "SOUND_TYPE": { "OBJECT_PATH": "/Game/GameData/tabledata/COMMON_RESOURCE_SOUND.COMMON_RESOURCE_SOUND" },
+    "ICON_TYPE": { "OBJECT_PATH": "/Game/GameData/tabledata/COMMON_RESOURCE_ICON.COMMON_RESOURCE_ICON" }
+  },
+  "COMMON_RESOURCE_SOUND": { "_struct": "COMMON_RESOURCE" },
+  "COMMON_RESOURCE_ICON": { "_struct": "COMMON_RESOURCE" },
+
+  "COMMON_RESOURCE": {
+    "_why": "Named resources the client asks for by name (0x37be354). SYSTEM_MAPLIST is the first one it needs.",
+    "SYSTEM_MAPLIST": { "OBJECT_PATH": "/Game/GameData/tabledata/SYSTEM_MAPLIST.SYSTEM_MAPLIST" }
+  },
+
+  "SYSTEM_MAPLIST": {
+    "_why": "Row names are the values of ESystemMapIndex (0x37bf25c). The title screen opens 'Title' after the tables load; without it OpenLevel gets an empty name and the client loops on CDNTitle. Paths are the UI levels found in the APK's paks.",
+    "Title": { "OBJECT_PATH": "/Game/Environment/Maps/UILevel/TitleMap/MainTitle.MainTitle" },
+    "MainCDN": { "OBJECT_PATH": "/Game/Environment/Maps/UILevel/TitleMap/StartMap/CDNTitle.CDNTitle" },
+    "CharacterSelect": { "OBJECT_PATH": "/Game/Environment/Maps/UILevel/CharacterSelect.CharacterSelect" },
+    "HeroCreate": { "OBJECT_PATH": "/Game/Environment/Maps/UILevel/HeroCreate.HeroCreate" },
+    "CostumeUI": { "OBJECT_PATH": "/Game/Environment/Maps/UILevel/CharacterCostume.CharacterCostume" },
+    "Operator": { "OBJECT_PATH": "/Game/Environment/Maps/UILevel/OperatorMap.OperatorMap" },
+    "ArenaMatching": { "OBJECT_PATH": "/Game/Environment/Maps/UILevel/CharacterArenaMatching.CharacterArenaMatching" },
+    "WorldMap3D": { "OBJECT_PATH": "/Game/Environment/Maps/UILevel/WorldMap.WorldMap" },
+    "Raid": { "OBJECT_PATH": "/Game/Environment/Maps/UILevel/RaidSelect.RaidSelect" },
+    "MissionNPCTalk": { "OBJECT_PATH": "/Game/Environment/Maps/UILevel/NPCTalk.NPCTalk" },
+    "SideKick": { "OBJECT_PATH": "/Game/Environment/Maps/UILevel/SideKick.SideKick" },
+    "SquadBattle_Matching": { "OBJECT_PATH": "/Game/Environment/Maps/UILevel/SquadBattle_Matching.SquadBattle_Matching" }
+  }
+}

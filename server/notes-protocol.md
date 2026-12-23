@@ -1,5 +1,10 @@
 # Protocol notes (reconstructed from client v2.0.3)
 
+> **Superseded (2026-12-22):** the client has since been decompiled. Exact URLs, response
+> envelopes and the session framing are in
+> [`notes/client-decompile-findings.md`](../notes/client-decompile-findings.md), which also
+> corrects several statements below. This file is kept as the original working notes.
+
 Raw facts pulled from `classes.dex` / `libUE4.so`. Fill in the blanks as the client's real
 requests show up in the fake-server logs.
 
