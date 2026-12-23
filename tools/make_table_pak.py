@@ -106,6 +106,16 @@ def cell(column: dict, value):
         return {name, "StructProperty", "SoftObjectPath", value}, lambda fname: tagged(
             "StructProperty", fname(value) + struct.pack("<i", 0), fname,
             extra=fname("SoftObjectPath") + bytes(16))
+    if kind == "SoftClass":
+        # TSoftClassPtr: misma ruta "/Game/Ruta/Asset.Asset_C"; se etiqueta como SoftObjectProperty
+        return {name, "SoftObjectProperty", value}, lambda fname: tagged(
+            "SoftObjectProperty", fname(value) + struct.pack("<i", 0), fname)
+    if kind == "TArray" and column["inner"][0]["type"] in SIMPLE:
+        # TArray de numeros: tipo del elemento en la etiqueta, y despues cuantos son y sus valores
+        prop_type, fmt = SIMPLE[column["inner"][0]["type"]]
+        payload = struct.pack("<i", len(value)) + b"".join(struct.pack(fmt, v) for v in value)
+        return {name, "ArrayProperty", prop_type}, lambda fname: tagged(
+            "ArrayProperty", payload, fname, extra=fname(prop_type))
     raise ValueError(f"columna {name}: tipo {kind} todavia no soportado")
 
 
@@ -252,6 +262,8 @@ def main():
                     help="filas escritas por nosotros: {TABLA: {nombre de fila: {COLUMNA: valor}}}")
     ap.add_argument("--skip", nargs="*", default=sorted(ALREADY_IN_APK))
     ap.add_argument("--no-manager", action="store_true", help="no incluir Etc/TableManager")
+    ap.add_argument("--no-widgets", action="store_true",
+                    help="no incluir los widgets generados por widget_package.py")
     ap.add_argument("--key-file", type=Path, default=ROOT / "work" / "pak_aes_key.txt")
     ap.add_argument("--pylib", type=Path, default=ROOT / "work" / "tools" / "pylib")
     ap.add_argument("-o", "--out", type=Path,
@@ -293,10 +305,19 @@ def main():
         base = f"GAMEDATA/TABLEDATA/{rel}".upper()
         files += [(base + ".UASSET", uasset), (base + ".UEXP", uexp)]
 
+    widgets, assets = [], []
+    if not args.no_widgets:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import widget_package                             # widgets generados (capa base de la interfaz)
+        widgets = widget_package.files()
+        assets = widget_package.asset_files()             # objetos de datos sueltos (data/assets.json)
+        files += widgets + assets
+
     pak = build_pak("../../../MONSTER/CONTENT/", files, key, AES)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_bytes(pak)
-    print(f"{len(tables)} tablas, {row_count} filas propias en {len(authored)} de ellas "
+    print(f"{len(tables)} tablas, {row_count} filas propias en {len(authored)} de ellas, "
+          f"{len(widgets) // 2} widgets, {len(assets) // 2} objetos de datos "
           f"({len(files)} ficheros, {len(pak)} bytes) -> {args.out}")
     if missing:
         print("sin estructura de fila (no generadas):", ", ".join(missing))

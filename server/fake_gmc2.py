@@ -43,6 +43,11 @@ notes/client-decompile-findings.md:
       -> dlcontent.manifestlist (lista vacia) y, desde --patch-dir, los ficheros
          que el propio APK trae: android_astc.manifestlist, PatchVersion.txt
 
+  GET /nmss/{anio}/android/{zona}/{juego}/{version}/{fichero}   (nmss.gcdn.netmarble.com)
+      -> ficheros de reglas de la libreria de seguridad NMSS (nmssgt.ssv y luego
+         nmssgt.ssd), desde --nmss-dir.  Sin ellos la libreria bloquea el hilo
+         principal en el login
+
 Cualquier otra ruta se REGISTRA y recibe un 404: asi vemos que mas pide el
 cliente (p.ej. lo que le pide al host del CDN) sin inventarnos respuestas.
 
@@ -69,6 +74,7 @@ from urllib.parse import parse_qs, urlsplit
 
 DEFAULT_CDN_KEY_FILE = Path(__file__).resolve().parent.parent / "work" / "cdn_xor_key.txt"
 DEFAULT_PATCH_DIR = Path(__file__).resolve().parent.parent / "work" / "obb_update"
+DEFAULT_NMSS_DIR = Path(__file__).resolve().parent.parent / "work" / "nmss"
 
 # Constantes que el SDK exige encontrar (SessionNetwork.NETMARBLES_URLS).
 REQUIRED_URL_KEYS = [
@@ -99,6 +105,8 @@ CONFIG = {
     "game_host": "127.0.0.1",                # servidor de juego que anuncia getserverlist
     "game_port": 9100,
     "patch_dir": None,                       # ficheros de parches sacados del APK (Path)
+    "nmss_dir": None,                        # ficheros de reglas de NMSS (Path)
+    "account": 0,                            # id de una cuenta ya creada que anuncia getserverlist
 }
 
 # --- Etapa CDN del juego (lado Unreal, ANTES del SDK de Netmarble) -------------
@@ -140,6 +148,13 @@ RE_COMMON_CS = re.compile(r"/v2/commonCs/getKey/?$")
 
 # Ficheros del sistema de parches: /Manifests/{build}/{CDNType}/{plataforma}/{fichero}
 RE_PATCH_FILE = re.compile(r"/Manifests/([^/]+)/([^/]+)/([^/]+)/([^/]+)$")
+
+# Libreria de seguridad NMSS (libnmsssa.so): al arrancar y otra vez en el login baja
+# por HTTP sus ficheros de reglas: nmssgt.ssv (16 bytes) y, cuando ese llega bien,
+# nmssgt.ssd.  Con un 404 reintenta y, en el login,
+# NmssSa.getCertValue() se queda esperando en el hilo principal de Android: el juego
+# no manda MSG_ACCOUNT_LIST_C2S y Android acaba mostrando "no responde".
+RE_NMSS_FILE = re.compile(r"^/nmss/.+/([^/]+)$")
 DLCONTENT_MANIFESTLIST = "dlcontent.manifestlist"
 PATCH_VERSION_FILE = "PatchVersion.txt"
 # Relleno cuando no hay --patch-dir. El cliente guarda su version local en
@@ -262,6 +277,11 @@ def server_list() -> dict:
                   server_id, prev_server_id, squad_level (enteros), is_delete, is_impact (bool)
     Los VALORES son relleno: un servidor por region, todos hacia el servidor de juego
     falso, y ninguna cuenta (jugador nuevo).                             # GUESS todo
+
+    Con --account se anuncia una cuenta en el primer servidor.  El cliente preselecciona
+    el servidor de la cuenta con mayor last_play_time (0x38cdae8); sin cuentas no
+    preselecciona ninguno y el boton de inicio abre la ventana de lista de servidores.
+    character_info son dos enteros separados por '-' (0x38cd65c).        # GUESS su significado
     """
     dashboard = [{
         "server_id": region + 1, "region": region,
@@ -271,6 +291,7 @@ def server_list() -> dict:
         "category": 0, "category_order": 0, "region_order": region, "server_order": 0,
         "waiting_users": 0, "max_waiting_users": 0,
     } for region in REGIONS]
+    now = int(datetime.now(timezone.utc).timestamp())
     return {
         "code": 0,
         "is_white_user": False,
@@ -278,7 +299,12 @@ def server_list() -> dict:
         "server_recommend_disable": False,
         "is_predownload": 0,
         "dashboard": dashboard,
-        "account": [],
+        "account": [{
+            "name": "Revival", "entity_id": str(CONFIG["account"]), "character_info": "180-1",
+            "server_id": dashboard[0]["server_id"], "prev_server_id": 0, "squad_level": 1,
+            "last_play_time": now - 3600, "create_time": now - 86400, "delete_expire_time": 0,
+            "is_delete": False, "is_impact": False,
+        }] if CONFIG["account"] else [],
     }
 
 
@@ -355,6 +381,15 @@ def patch_file(name: str) -> bytes | None:
     return f.read_bytes() if f.is_file() else None
 
 
+def nmss_file(name: str) -> bytes | None:
+    """Fichero de reglas de NMSS guardado por el usuario en --nmss-dir, o None."""
+    root = CONFIG["nmss_dir"]
+    if root is None or name in (".", "..") or "\\" in name:
+        return None
+    f = root / name
+    return f.read_bytes() if f.is_file() else None
+
+
 def session_group() -> dict:
     return envelope({"ip": CONFIG["session_host"], "port": CONFIG["session_port"]})
 
@@ -421,7 +456,7 @@ class Handler(BaseHTTPRequestHandler):
         elif self.command == "GET" and (m := RE_ACCOUNT_DELETE.search(path)):
             self._log_request(body, f"borrado de cuenta pendiente?  via={m.group(1)}")
             self._send_json(200, account_delete_info())
-        elif (self.command == "GET" and RE_COMMON_CS.search(path)
+        elif (self.command == "GET" and RE_COMMON_CS.search(path) and CONFIG.get("crash_sdk", True)
               and parse_qs(urlsplit(self.path).query).get("serviceCode") == ["crashReport"]):
             self._log_request(body, "constantes del SDK de informes de fallos")
             self._send_bytes(200, "application/json; charset=utf-8",
@@ -447,6 +482,15 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self._log_request(body, f"parches  build={build} fichero={name} NO DISPONIBLE -> 404")
                 self._send_json(404, {"errorCode": 404, "errorMessage": "Not Found"})
+        elif self.command == "GET" and (m := RE_NMSS_FILE.search(path)):
+            real = nmss_file(m.group(1))
+            if real is not None:
+                self._log_request(body, f"NMSS  fichero={m.group(1)} ({len(real)} bytes)")
+                self._send_bytes(200, "application/octet-stream", real)
+            else:
+                self._log_request(body, f"NMSS  fichero={m.group(1)} NO DISPONIBLE -> 404 "
+                                        f"(ver --nmss-dir)")
+                self._send_json(404, {"errorCode": 404, "errorMessage": "Not Found"})
         else:
             self._log_request(body, "RUTA DESCONOCIDA -> 404")
             self._send_json(404, {"errorCode": 404, "errorMessage": "Not Found"})
@@ -467,6 +511,9 @@ def main():
     ap.add_argument("--game-host", help="IP del servidor de juego que anuncia getserverlist "
                                         "(por defecto, la de --session-host)")
     ap.add_argument("--game-port", type=int, default=9100)
+    ap.add_argument("--account", type=int, default=0, metavar="ID_DE_CUENTA",
+                    help="anunciar en getserverlist una cuenta ya creada en el primer servidor "
+                         "(el cliente lo preselecciona); por defecto ninguna: jugador nuevo")
     ap.add_argument("--gateway", help="(obsoleto) http://IP:PUERTO del session server")
     ap.add_argument("--tls-cert", help="certificado PEM para servir HTTPS")
     ap.add_argument("--tls-key", help="clave privada PEM")
@@ -476,8 +523,20 @@ def main():
     ap.add_argument("--patch-dir", type=Path, default=DEFAULT_PATCH_DIR,
                     help="ficheros de parches sacados del APK del usuario "
                          "(tools/extract_patch_manifests.py; por defecto work/obb_update)")
+    ap.add_argument("--nmss-dir", type=Path, default=DEFAULT_NMSS_DIR,
+                    help="carpeta con nmssgt.ssv y nmssgt.ssd, los ficheros de reglas de "
+                         "la libreria de seguridad NMSS (por defecto work/nmss; "
+                         "server/README.md dice de donde salen)")
+    ap.add_argument("--no-crash-sdk", action="store_true",
+                    help="no dar al SDK de informes de fallos sus constantes: no se inicia, el "
+                         "juego no guarda su registro (tools/game-log.ps1) y, a cambio, una caida "
+                         "deja siempre un tombstone de Android con la traza")
     args = ap.parse_args()
+    CONFIG["crash_sdk"] = not args.no_crash_sdk
 
+    if args.nmss_dir.is_dir():
+        CONFIG["nmss_dir"] = args.nmss_dir
+        print(f"[fake_gmc2] ficheros de NMSS: {args.nmss_dir}")
     if args.patch_dir.is_dir():
         CONFIG["patch_dir"] = args.patch_dir
         print(f"[fake_gmc2] ficheros de parches: {args.patch_dir}")
@@ -502,6 +561,7 @@ def main():
     CONFIG["session_port"] = session_port
     CONFIG["game_host"] = args.game_host or CONFIG["session_host"]
     CONFIG["game_port"] = args.game_port
+    CONFIG["account"] = args.account
     scheme = "https" if args.tls_cert else "http"
     CONFIG["public_url"] = args.public_url or f"{scheme}://{CONFIG['session_host']}:{args.port}"
 

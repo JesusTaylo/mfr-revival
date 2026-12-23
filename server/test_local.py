@@ -233,13 +233,79 @@ def main():
     root = {index: (value, at) for index, _size, value, at in gamewire.read_table(reply)}
     assert root[0][0] == 1_700_000_000_000 and sorted(root) == [0, 1, 2, 3]
     account = {index: value for index, _size, value, _at in gamewire.table_at(reply, root[1][1])}
-    assert account == {1: 987654321012, 2: "tester", 21: 0}, account
+    assert account == {0: "", 1: 987654321012, 2: "tester", 21: 0}, account
     assert gamewire.vector_at(reply, root[2][1]) == [] == gamewire.vector_at(reply, root[3][1])
     nested = gamewire.build_table([("vec", [[("i32", 5), ("i32", 6)], [("u8", 1), ("i64", 2 ** 40)]])])
     first, second = gamewire.vector_at(nested, gamewire.read_table(nested)[0][3])
     assert [f[2] for f in gamewire.table_at(nested, first)] == [5, 6]
     assert [f[2] for f in gamewire.table_at(nested, second)] == [1, 2 ** 40]
     print("  gamewire: tramas, MSG_LOGIN_C2S y MSG_LOGIN_S2C correctos")
+
+    # --- 6. Personajes: crear -> elegir, y la lista dentro del login
+    def table(buf, at=None):
+        fields = gamewire.read_table(buf) if at is None else gamewire.table_at(buf, at)
+        return {index: (value, where) for index, _size, value, where in fields}
+
+    gm = game_messages
+    create = gamewire.build_table([("u8", 0), ("i32", gm.FIRST_HERO_TYPE)])
+    assert {i: v for i, (v, _w) in table(create).items()} == {0: 0, 1: gm.FIRST_HERO_TYPE}
+    created = gm.character_create_s2c(77001, gm.FIRST_HERO_TYPE)
+    root = table(created)
+    assert sorted(root) == [0, 1, 3]                        # 2 y 4 ausentes
+
+    def numbers(buf, where, fmt):                           # vector de escalares apuntado desde `where`
+        vec = where + struct.unpack_from("<I", buf, where)[0]
+        (count,) = struct.unpack_from("<I", buf, vec)
+        return list(struct.unpack_from(f"<{count}{fmt}", buf, vec + 4))
+
+    assert numbers(created, root[3][1], "B") == [1]         # orden de heroes: numeros de ranura
+    two = gm.character_create_s2c(77002, 3, heroes=[(77001, 5), (77002, 3)])
+    assert numbers(two, table(two)[3][1], "B") == [1, 2]
+    assert table(two, table(two)[0][1])[0][0] == 2          # el nuevo ocupa la ranura 2
+    travel = gm.map_select_s2c(1, (10.0, -20.0, 30.5))
+    root = table(travel)
+    assert root[0][0] == 1 and numbers(travel, root[1][1], "f") == [10.0, -20.0, 30.5]
+    spawn = gm.entity_spawn_s2c(77001, 4242, 103, "Hero", (1.0, 2.0, 3.0), stats=[(1, 5)])
+    root = table(spawn)
+    assert (root[0][0], root[1][0], root[2][0], root[3][0]) == (77001, 4242, gm.ENTITY_PC, 103)
+    assert numbers(spawn, root[4][1], "f") == [1.0, 2.0, 3.0] and {11, 12, 16, 26, 27} <= set(root)
+    timed = gm.entity_spawn_s2c(77001, 4242, 103, "Hero", spawn_time_ms=1_700_000_000_123)
+    assert table(timed)[27][0] == 1_700_000_000_123
+    assert table(gm.zone_time_s2c(1_700_000_000_456))[0][0] == 1_700_000_000_456
+    assert gm.wire_vector((-65770.0, -10405.0, 112.0)) == (65770.0, 112.0, 10405.0)
+    assert [str(v) for v in gm.wire_vector((0.0, 0.0, 0.0))] == ["0.0", "0.0", "0.0"]
+    root = table(gm.entity_awake_s2c(77001))
+    assert sorted(root) == [0] and root[0][0] == 77001
+    root = table(gm.map_loading_complete_all_s2c(1_700_000_000_000))
+    assert (root[0][0], root[1][0]) == (1, 1_700_000_000_000)
+    root = table(gm.map_enter_s2c(7))
+    assert sorted(root) == [0, 1] and (root[0][0], root[1][0]) == (0, 7)
+    root = table(created)
+    slot, entry = table(created, root[0][1]), table(created, root[1][1])
+    assert (slot[1][0], slot[2][0]) == (77001, gm.FIRST_HERO_TYPE) == (entry[0][0], entry[1][0])
+    flags = [("bool", True), ("bool", False), ("bool", True)]
+    select = gamewire.build_table([("i64", 77001), ("i32", gm.FIRST_HERO_TYPE), ("table", flags),
+                                   ("bool", False), ("table", flags)])
+    root = table(select)
+    assert [root[i][0] for i in (0, 1, 3)] == [77001, gm.FIRST_HERO_TYPE, 0]
+    assert [v for v, _w in table(select, root[2][1]).values()] == [1, 0, 1]
+    selected = {i: v for i, (v, _w) in table(gm.character_select_s2c(gm.FIRST_HERO_TYPE, 9)).items()}
+    assert selected == {0: gm.FIRST_HERO_TYPE, 1: 9, 3: 0}
+    deleted = {i: v for i, (v, _w) in table(gm.character_delete_s2c(77001, 1_700_000_600_000)).items()}
+    assert deleted == {1: 77001, 2: 1_700_000_600_000}
+    heroes = [(77001, gm.FIRST_HERO_TYPE), (77002, 3)]
+    for body, slots_at, heroes_at in ((gm.login_s2c(77, "tester", heroes=heroes), 2, 3),
+                                      (gm.character_list_s2c(heroes), 0, 1)):
+        root = table(body)
+        slots = [table(body, at) for at in gamewire.vector_at(body, root[slots_at][1])]
+        entries = [table(body, at) for at in gamewire.vector_at(body, root[heroes_at][1])]
+        assert [(s[1][0], s[2][0]) for s in slots] == heroes == [(e[0][0], e[1][0]) for e in entries]
+    if gamewire.message_names():
+        for name in ("CREATE_C2S", "CREATE_S2C", "DELETE_C2S", "DELETE_S2C", "LIST_S2C",
+                     "SELECT_C2S", "SELECT_S2C"):
+            assert gamewire.message_id("MSG_CHARACTER_" + name) == getattr(gm, "MSG_CHARACTER_" + name)
+        assert gamewire.message_name(gm.MSG_MAP_SELECT_C2S) == "MSG_MAP_SELECT_C2S"
+    print("  personajes: crear, elegir, borrar y listar correctos")
 
     print("\nOK: CDN config -> GMC2 -> sign-in -> sessionGroup -> TCP SignIn/Ping/Set/Get/Delete"
           " -> tramas del servidor de juego")

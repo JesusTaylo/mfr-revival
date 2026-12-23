@@ -15,6 +15,11 @@ goal of testing right now is to **observe what the real client asks for** so we 
 fake servers match. Capturing "the client tried to reach host X with this request" *is* a
 successful test.
 
+> **Update.** This guide describes the first test round. Since then the project has gone
+> further on an Android emulator: with all the fake servers of [`server/`](server/) the client
+> logs in, creates a hero and enters the prologue level (still not playable). That full setup
+> is written up in [`notes/emulator-testing.md`](notes/emulator-testing.md).
+
 ## Legal / safety
 
 - Use **your own legally obtained copy** of the game. Do **not** upload or share the APK, the

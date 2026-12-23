@@ -160,7 +160,7 @@ adb install-multiple -g work\resign\base.apk work\resign\split_config.mfrlocal.a
 ```
 python tools\extract_cdn_key.py work\apk\lib\arm64-v8a\libUE4.so    (once: work\cdn_xor_key.txt)
 python tools\extract_patch_manifests.py work\resign\base.apk        (once: work\obb_update)
-powershell -File tools\servers-start.ps1                            (ports 53, 80, 443, 9000, 9100)
+powershell -File tools\servers-start.ps1 -Account 4242              (ports 53, 80, 443, 9000, 9100)
 powershell -File tools\game-run.ps1 -Shot run1 -Wait 90             (restart the game, summarise)
 powershell -File tools\game-log.ps1                                 (the client's own log)
 ```
@@ -169,6 +169,20 @@ powershell -File tools\game-log.ps1                                 (the client'
 lists the requests the client made during that run (`-ClearData` wipes the game's saved
 state first). Do not pipe or redirect `emu-start.ps1` or `servers-start.ps1` (`| ...`,
 `> file`): the processes they start inherit the handle and the caller never returns.
+
+`-Account <id>` makes the fake servers act for a returning player: `getserverlist`
+announces that account (the title screen preselects its server) and the game server
+answers the login as it. Without it the game server only logs. `-Spawn "X,Y,Z"` (level
+coordinates; `-Spawn no` for none) moves the point where the hero appears — the default is
+the prologue level's `PlayerStart`, and a point with no floor under it leaves the hero
+unfinished. While the servers run, a line written to `work\logs\game_inject.txt` is sent to
+the connected client as a message (`fake_game.py --inject`, see its docstring).
+
+**To log in** the client also needs the two NMSS rule files in `work\nmss\`
+(`nmssgt.ssv`, `nmssgt.ssd`; see "NMSS rule files" in `client-decompile-findings.md`) —
+without them the login hangs and Android reports the app as not responding. Then: wait
+for the title screen (about two minutes after launch), close the "SELECT AN ACCOUNT TO
+LINK" dialog with its X, and tap anywhere: `adb shell input tap 900 840`.
 
 Logs: `work\logs\web80.log` (CDN + game API server), `web443.log` (Netmarble gateway),
 `dns.log`, `session.log`, `game.log`. `adb logcat` shows the SDK side in detail (tags
@@ -217,6 +231,37 @@ through the two nested ZIP directories (APK → `assets/main.obb.png` → pak).
 
 ## Notes
 
+- **Stuck BACK key.** If dialogs close by themselves, the login screen disappears (black
+  screen) or the game logs in without a tap, check `adb shell dumpsys input | grep
+  "KeyState (pressed)"`. The AVD's virtual keyboard can keep `KEY_BACK` held down (logcat
+  shows `keyCode=BACK` with a huge `repeatCount`); the game treats every repeat as a back
+  press. Release it with `adb shell "sendevent /dev/input/event13 1 158 0; sendevent
+  /dev/input/event13 0 0 0"` (the `qwerty2` device; find its number with `getevent -pl`).
+- `adb root` works on this image; `tools\game_peek.py` uses it to read the running game's
+  memory (e.g. the server list it built).
+- **Finding a crash.** `/data/tombstones/tombstone_NN` (needs `adb root`) has, under "Guest
+  thread information", the arm64 backtrace with `libUE4.so` offsets — the faulting
+  instruction and its callers, ready for `tools/ue4_xrefs.py disasm`. When the game's own
+  crash SDK catches the signal first (logcat: `CrashReporter-NDK: sendCrashInfo`, then
+  "exited due to signal 7") there is no tombstone, the process can linger with two pids and
+  the `ndk_crashes/*.dmp` it writes are empty. Start the servers with
+  `tools\servers-start.ps1 -Account 4242 -NoCrashSdk`: the SDK then gets no key, stays off,
+  and Android writes the tombstone every time — at the price of the client log, which that
+  SDK collects (`game-log.ps1` shows nothing for such a run).
+- **Back at the title after a minute.** The hero create / select screens log out after 60 s
+  without a tap (by design, see the findings); tap the title again to log back in.
+- With an account that already has a hero (`fake_game.py` keeps them in memory until it is
+  restarted) the client opens SELECT HERO instead of hero creation: tap the hero's slot
+  (160,265), then START (1857,938). Restart the servers to see hero creation again.
+- **Stuck on Android's splash (the app icon on white) for minutes**: the game process is
+  alive but never opened its window. Force-stop it and launch again. After three bad
+  launches in a row (this, or a crash in the render thread before the title) a cold restart
+  of the emulator (`adb emu kill`, then `tools\emu-start.ps1`) cleared it.
+- **Do not click in the emulator window during a scripted run.** Mouse clicks there are real
+  touches (`adb shell getevent -lt` shows them on the touchscreen device; `adb shell input
+  tap` does not appear there) and the game takes them: a second TOUCH TO START while the
+  login was in flight hung it at `FTcpClient TryCertificate`, and taps on the hero screens
+  created and selected a different hero than the script's.
 - From process start to the first CDN request takes about 20 seconds (arm64 code runs
   through the image's binary translator).
 - Without `termsUrl` in the GMC2 constants the game calls `TermsOfService.show()` in a tight

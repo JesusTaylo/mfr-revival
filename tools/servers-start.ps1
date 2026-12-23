@@ -15,6 +15,9 @@ param(
     [string]$ClientIp = "10.0.2.2",
     [int]$SessionPort = 9000,
     [int]$GamePort = 9100,
+    [int]$Account = 0,      # returning player: announce this account in getserverlist and answer the game login as it
+    [string]$Spawn = "",    # where the hero appears, level coordinates "X,Y,Z" ("no" = send no hero); default: fake_game.py's
+    [switch]$NoCrashSdk,    # keep the game's crash SDK off: no game log, but a crash always leaves an Android tombstone
     [switch]$Stop
 )
 $root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
@@ -34,8 +37,12 @@ if (Test-Path $pidFile) {
 if ($Stop) { return }
 
 $session = @("--session-host", $ClientIp, "--session-port", $SessionPort, "--game-port", $GamePort)
+$game = @("server\fake_game.py", "--port", $GamePort, "--inject", "work\logs\game_inject.txt")
+if ($Account) { $session += @("--account", $Account); $game += @("--login-reply", $Account) }
+if ($Spawn) { $game += @("--spawn=$Spawn") }
+if ($NoCrashSdk) { $session += @("--no-crash-sdk") }
 $servers = [ordered]@{
-    game    = @("server\fake_game.py", "--port", $GamePort)
+    game    = $game
     dns     = @("server\fake_dns.py", "--ip", $ClientIp)
     web80   = @("server\fake_gmc2.py", "--port", "80", "--public-url", "http://$ClientIp") + $session
     web443  = @("server\fake_gmc2.py", "--port", "443", "--public-url", "https://apis.netmarble.com",

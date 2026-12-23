@@ -1,0 +1,244 @@
+{
+  "_about": [
+    "Screens (Widget Blueprints) that tools/widget_package.py writes from scratch and",
+    "tools/make_table_pak.py puts in the generated pak.  The APK does not carry the login,",
+    "server list, hero select... blueprints (they came from the CDN), so these are stand-ins:",
+    "a class that inherits from the native class the client expects, and a widget tree whose",
+    "elements have the names that native class declares (the engine binds them by name).",
+    "Nothing here is game data: only class and property names read from the user's libUE4.so",
+    "(python tools/ue4_classes.py <libUE4.so> --show <Class>).",
+    "",
+    "Per screen: class = native parent class; root = widget tree.  Per node: name, type (a UMG",
+    "class, a native game widget such as PSButton, or the /Game/... path of another Widget",
+    "Blueprint), children, box = [left, top, right, bottom] as fractions of the parent canvas,",
+    "text, size (font), color = [r, g, b, a], visibility (ESlateVisibility value), and width /",
+    "height on a SizeBox.  defaults = class default values ({property: /Game/... soft class path}).",
+    "sprite (on an Image or a Button) = /Game/... path of one of the client's own PaperSprite",
+    "assets, drawn instead of the flat box, with sprite_size = [width, height] in pixels (from",
+    "the sprite's own file) and, to stretch it keeping its border, draw = Box and margin (the",
+    "fixed border as a fraction of the size).  Only the reference is written: the pixels stay",
+    "in the atlases of the user's APK (UMG/Textures/PS_Textures).",
+    "events = [[widget, delegate, function]]: bind that widget's delegate to a function of the",
+    "native class (what a widget event node in the blueprint graph does); needed when the",
+    "native class leaves its buttons to the blueprint, as PSMessageBoxDialog does.",
+    "Each screen also needs a row in WIDGET_TABLE (data/tables.json) to be opened."
+  ],
+
+  "/Game/UMG/UMGBlueprint/Revival/UILayer": {
+    "_why": "Class_UILayer (EPSWidgetID 300): APSHUD::BeginPlay creates it and casts it to UPSUILayer, which declares these four UCanvasPanel; every other screen is added to one of them.",
+    "class": "PSUILayer",
+    "root": { "name": "RootCanvas", "type": "CanvasPanel", "children": [
+      { "name": "Panel_Headup3D", "type": "CanvasPanel" },
+      { "name": "Panel_GameContents", "type": "CanvasPanel" },
+      { "name": "Panel_OverlayGameContents", "type": "CanvasPanel" },
+      { "name": "Panel_GameSystem", "type": "CanvasPanel" }
+    ] }
+  },
+
+  "/Game/UMG/UMGBlueprint/Revival/MainTitle": {
+    "_why": "Full_Login (EPSWidgetID 13): the login HUD opens it in BeginPlay.  UPSMainTitleWidget::NativeConstruct binds click handlers to the buttons and writes the version and account texts without checking that the widgets exist, so every widget the class declares is here.  TitleMovie is the blueprint the APK already carries.",
+    "class": "PSMainTitleWidget",
+    "root": { "name": "MainCanvasPanel", "type": "CanvasPanel", "children": [
+      { "name": "Img_Background", "type": "Image", "color": [0.02, 0.02, 0.05, 1.0] },
+      { "name": "TitleMovie", "type": "/Game/UMG/UMGBlueprint/OutGame/TitleMap/UMG_TitleMovie" },
+      { "name": "ImpactStageReplay", "type": "CanvasPanel", "box": [0.86, 0.14, 0.98, 0.22], "children": [
+        { "name": "ReplayButton", "type": "Button", "sprite": "/Game/UMG/Textures/PS_Textures/Common_UI/HighQual/Common_BTN03_Sprite", "sprite_size": [32, 32], "draw": "Box", "margin": 0.4, "children": [
+          { "name": "Txt_Replay", "type": "TextBlock", "text": "REPLAY", "size": 14 } ] }
+      ] },
+      { "name": "TouchRoot", "type": "CanvasPanel", "children": [
+        { "name": "Btn_Login", "type": "Button", "color": [0.0, 0.0, 0.0, 0.0] },
+        { "name": "Img_TouchBar", "type": "Image", "box": [0.3, 0.74, 0.7, 0.84], "color": [0.75, 0.05, 0.08, 0.9], "visibility": "HitTestInvisible" },
+        { "name": "Txt_Touch", "type": "TextBlock", "box": [0.3, 0.76, 0.7, 0.84], "text": "            TOUCH TO START", "size": 26, "visibility": "HitTestInvisible" }
+      ] },
+      { "name": "Txt_Title", "type": "TextBlock", "box": [0.06, 0.1, 0.8, 0.3], "text": "MFR REVIVAL", "size": 60 },
+      { "name": "ServerRoot", "type": "CanvasPanel", "box": [0.36, 0.86, 0.64, 0.95], "children": [
+        { "name": "ServerButton", "type": "Button", "sprite": "/Game/UMG/Textures/PS_Textures/Common_UI/HighQual/Common_BTN03_Sprite", "sprite_size": [32, 32], "draw": "Box", "margin": 0.4, "children": [
+          { "name": "Txt_ServerName", "type": "TextBlock", "text": "SERVER", "size": 18 } ] }
+      ] },
+      { "name": "PIDPanel", "type": "CanvasPanel", "box": [0.02, 0.86, 0.34, 0.98], "children": [
+        { "name": "TextBlock_ID", "type": "PSTextBlock", "box": [0.0, 0.0, 1.0, 0.5], "text": "", "size": 14 },
+        { "name": "ResetButton", "type": "PSButton", "box": [0.0, 0.5, 0.3, 1.0], "visibility": "Collapsed" },
+        { "name": "LocalServerAddress", "type": "EditableText", "box": [0.3, 0.5, 1.0, 1.0], "visibility": "Collapsed" }
+      ] },
+      { "name": "ButtonsRoot", "type": "CanvasPanel", "box": [0.7, 0.02, 0.98, 0.12], "children": [
+        { "name": "UserBtn", "type": "Button", "box": [0.0, 0.0, 0.3, 1.0], "sprite": "/Game/UMG/Textures/PS_Textures/Common_UI/HighQual/Common_BTN03_Sprite", "sprite_size": [32, 32], "draw": "Box", "margin": 0.4, "children": [
+          { "name": "Txt_User", "type": "TextBlock", "text": "ACCOUNT", "size": 12 } ] },
+        { "name": "OptionBTn", "type": "Button", "box": [0.35, 0.0, 0.65, 1.0], "sprite": "/Game/UMG/Textures/PS_Textures/Common_UI/HighQual/Common_BTN03_Sprite", "sprite_size": [32, 32], "draw": "Box", "margin": 0.4, "children": [
+          { "name": "Txt_Option", "type": "TextBlock", "text": "OPTIONS", "size": 12 } ] },
+        { "name": "RestoreBtn", "type": "Button", "box": [0.7, 0.0, 1.0, 1.0], "sprite": "/Game/UMG/Textures/PS_Textures/Common_UI/HighQual/Common_BTN03_Sprite", "sprite_size": [32, 32], "draw": "Box", "margin": 0.4, "children": [
+          { "name": "Txt_Restore", "type": "TextBlock", "text": "RESTORE", "size": 12 } ] }
+      ] },
+      { "name": "GridChangeBuildType", "type": "GridPanel", "box": [0.02, 0.02, 0.2, 0.1], "visibility": "Collapsed", "children": [
+        { "name": "ChangeBuildTypeButton", "type": "PSButton" }
+      ] },
+      { "name": "AccountSwitcher", "type": "WidgetSwitcher", "box": [0.4, 0.6, 0.6, 0.7] },
+      { "name": "VersionText", "type": "TextBlock", "box": [0.7, 0.95, 0.99, 1.0], "text": "", "size": 12 }
+    ] }
+  },
+
+  "/Game/UMG/UMGBlueprint/Revival/HeroCreate": {
+    "_why": "Window_HeroCreate (EPSWidgetID 15): APSLevelScriptActor_HeroCreate::BeginPlay (0x3883170) opens it when the HeroCreate level starts (account without characters).  UPSHeroCreateWindow::NativeConstruct (0x423e754) uses BTN_Start, BTN_info and HeroScrollPanel without null checks; once a HERO_LIST row is found, 0x42403f0 and 0x424066c also use Text_CharacterName, IconFailOver, COS7 and Rating_BigStar without checks (a missing one is a null-pointer crash).  TopMostBar is optional.  The two buttons are blueprints the APK already carries.  0x423fcd4 only looks HeroCreateButtonClass up among the loaded objects (it never loads it), so the collapsed ButtonClassLoader is there to make this package pull the button blueprint in.",
+    "class": "PSHeroCreateWindow",
+    "defaults": { "HeroCreateButtonClass": "/Game/UMG/UMGBlueprint/Revival/HeroCreateButton.HeroCreateButton_C" },
+    "root": { "name": "MainCanvasPanel", "type": "CanvasPanel", "children": [
+      { "name": "Txt_Title", "type": "TextBlock", "box": [0.11, 0.03, 0.5, 0.11], "text": "ADD HERO", "size": 26, "visibility": "HitTestInvisible" },
+      { "name": "TopArrow", "type": "CanvasPanel", "box": [0.06, 0.12, 0.13, 0.16] },
+      { "name": "HeroScrollPanel", "type": "PSScrollBox", "box": [0.05, 0.17, 0.14, 0.92] },
+      { "name": "BottomArrow", "type": "CanvasPanel", "box": [0.06, 0.93, 0.13, 0.97] },
+      { "name": "Text_CharacterName", "type": "TextBlock", "box": [0.17, 0.71, 0.6, 0.8], "text": "", "size": 32, "visibility": "HitTestInvisible" },
+      { "name": "BTN_info", "type": "/Game/UMG/UMGBlueprint/InGame/NewUI/UICommon/Common_ImageBtn_S", "box": [0.62, 0.72, 0.66, 0.8] },
+      { "name": "IconFailOver", "type": "/Game/UMG/UMGBlueprint/Revival/Blank", "box": [0.67, 0.72, 0.71, 0.8], "visibility": "HitTestInvisible" },
+      { "name": "DifficultyPanel", "type": "GridPanel", "box": [0.17, 0.8, 0.45, 0.85] },
+      { "name": "Txt_Difficulty", "type": "TextBlock", "box": [0.17, 0.805, 0.31, 0.85], "text": "Control Difficulty", "size": 14, "visibility": "HitTestInvisible" },
+      { "name": "Rating_BigStar", "type": "/Game/UMG/UMGBlueprint/Revival/ItemStar", "box": [0.31, 0.805, 0.45, 0.85], "visibility": "HitTestInvisible" },
+      { "name": "COS7", "type": "TextBlock", "box": [0.17, 0.86, 0.72, 0.97], "text": "", "size": 14, "visibility": "HitTestInvisible" },
+      { "name": "Grid_Team", "type": "GridPanel", "box": [0.92, 0.14, 0.97, 0.36] },
+      { "name": "BTN_Start", "type": "/Game/UMG/UMGBlueprint/InGame/NewUI/UICommon/Common_Btn01", "box": [0.76, 0.84, 0.97, 0.94] },
+      { "name": "Txt_Start", "type": "TextBlock", "box": [0.81, 0.865, 0.97, 0.94], "text": "ADD HERO", "size": 22, "color": [0.05, 0.05, 0.05, 1.0], "visibility": "HitTestInvisible" },
+      { "name": "ButtonClassLoader", "type": "/Game/UMG/UMGBlueprint/Revival/HeroCreateButton", "box": [0.0, 0.0, 0.01, 0.01], "visibility": "Collapsed" }
+    ] }
+  }
+,
+
+  "/Game/UMG/UMGBlueprint/Revival/HeroCreateButton": {
+    "_why": "HeroCreateButtonClass of the hero-create window: 0x423fcd4 creates one per slot inside HeroScrollPanel and UPSHeroCreateButton::Init (0x423df14) gives each its hero id.  Button_Select reports the click; HeroIcon gets the hero's icon when the client finds one.  The four animations the class declares are left out (the engine accepts a null animation).",
+    "class": "PSHeroCreateButton",
+    "root": { "name": "Size", "type": "SizeBox", "width": 150, "height": 150, "children": [
+      { "name": "Canvas", "type": "CanvasPanel", "children": [
+        { "name": "Button_Select", "type": "PSButton", "box": [0.3, 0.06, 0.94, 0.94], "sprite": "/Game/UMG/Textures/PS_Textures/Common_UI/HighQual/ICON_SLOT_01_Sprite", "sprite_size": [120, 120] },
+        { "name": "HeroIcon", "type": "Image", "box": [0.38, 0.16, 0.86, 0.84], "color": [1.0, 1.0, 1.0, 0.0], "visibility": "HitTestInvisible" },
+        { "name": "Grid_Possesion", "type": "GridPanel", "box": [0.3, 0.06, 0.94, 0.94], "visibility": "HitTestInvisible" },
+        { "name": "IconWidgetSwitcher", "type": "WidgetSwitcher", "box": [0.3, 0.06, 0.94, 0.94], "visibility": "HitTestInvisible" }
+      ] }
+    ] }
+  }
+,
+
+  "/Game/UMG/UMGBlueprint/Revival/HeroSelect": {
+    "_why": "Full_CharacterSelect (EPSWidgetID 14): APSLevelScriptActor_HeroSelect::BeginPlay (0x3884470) opens it when the CharacterSelect level starts (account with characters, or right after MSG_CHARACTER_CREATE_S2C).  UPSHeroSelect3DWidget::NativeConstruct (0x4241850) uses TopMostBar, TouchWidget, BTN_SelectMascot and BTN_Start without checking them; the order and delete buttons are optional there.  One HeroSlotNewWidgetClass per slot goes into Scroll_Hero.  Laid out after the original SELECT HERO screen: slots on the left, squad / hero texts and START on the right, the 3D hero (not shown yet) in the middle under TouchWidget.",
+    "class": "PSHeroSelect3DWidget",
+    "defaults": { "HeroSlotNewWidgetClass": "/Game/UMG/UMGBlueprint/Revival/HeroSlot.HeroSlot_C" },
+    "root": { "name": "MainCanvasPanel", "type": "CanvasPanel", "children": [
+      { "name": "TouchWidget", "type": "/Game/UMG/UMGBlueprint/Revival/TouchArea", "box": [0.2, 0.14, 0.66, 1.0] },
+      { "name": "TopMostBar", "type": "/Game/UMG/UMGBlueprint/Revival/TopMostBar", "box": [0.02, 0.03, 0.5, 0.13] },
+      { "name": "Scroll_Hero", "type": "PSScrollBox", "box": [0.04, 0.18, 0.13, 0.86] },
+      { "name": "WidgetSwitcher_HeroOrder", "type": "WidgetSwitcher", "box": [0.04, 0.89, 0.2, 0.96], "children": [
+        { "name": "Btn_ChangeHeroOrder", "type": "Button", "sprite": "/Game/UMG/Textures/PS_Textures/Common_UI/HighQual/Common_BTN03_Sprite", "sprite_size": [32, 32], "draw": "Box", "margin": 0.4, "children": [
+          { "name": "Txt_ChangeOrder", "type": "TextBlock", "text": "CHANGE ORDER", "size": 14 } ] },
+        { "name": "Btn_HeroOrderComplate", "type": "Button", "sprite": "/Game/UMG/Textures/PS_Textures/Common_UI/HighQual/Common_BTN03_Sprite", "sprite_size": [32, 32], "draw": "Box", "margin": 0.4, "children": [
+          { "name": "Txt_OrderDone", "type": "TextBlock", "text": "DONE", "size": 14 } ] }
+      ] },
+      { "name": "Text_SquardLevel", "type": "TextBlock", "box": [0.69, 0.19, 0.95, 0.24], "text": "", "size": 18, "color": [0.45, 0.7, 1.0, 1.0], "visibility": "HitTestInvisible" },
+      { "name": "Text_SquardName", "type": "TextBlock", "box": [0.69, 0.24, 0.95, 0.31], "text": "", "size": 26, "visibility": "HitTestInvisible" },
+      { "name": "BTN_SelectMascot", "type": "/Game/UMG/UMGBlueprint/InGame/NewUI/UICommon/Common_Btn01", "box": [0.69, 0.33, 0.94, 0.4] },
+      { "name": "Txt_Mascot", "type": "TextBlock", "box": [0.76, 0.345, 0.94, 0.4], "text": "LEAD HERO", "size": 18, "color": [0.05, 0.05, 0.05, 1.0], "visibility": "HitTestInvisible" },
+      { "name": "Text_Level", "type": "TextBlock", "box": [0.69, 0.43, 0.95, 0.49], "text": "", "size": 24, "visibility": "HitTestInvisible" },
+      { "name": "Text_HeroName", "type": "TextBlock", "box": [0.69, 0.49, 0.9, 0.55], "text": "", "size": 22, "visibility": "HitTestInvisible" },
+      { "name": "IconFailOver", "type": "/Game/UMG/UMGBlueprint/Revival/Blank", "box": [0.9, 0.49, 0.94, 0.55], "visibility": "HitTestInvisible" },
+      { "name": "Text_AreaName", "type": "TextBlock", "box": [0.69, 0.55, 0.95, 0.59], "text": "", "size": 14, "visibility": "HitTestInvisible" },
+      { "name": "Grid_Title", "type": "GridPanel", "box": [0.69, 0.6, 0.95, 0.64], "visibility": "HitTestInvisible", "children": [
+        { "name": "Txt_Power", "type": "TextBlock", "text": "POWER", "size": 16 } ] },
+      { "name": "Text_CombatPower", "type": "TextBlock", "box": [0.69, 0.64, 0.95, 0.72], "text": "", "size": 30, "color": [1.0, 0.85, 0.1, 1.0], "visibility": "HitTestInvisible" },
+      { "name": "SquadHQ_MissionPanel", "type": "GridPanel", "box": [0.69, 0.73, 0.95, 0.77], "visibility": "HitTestInvisible" },
+      { "name": "DeleteSwitcher", "type": "WidgetSwitcher", "box": [0.69, 0.11, 0.8, 0.17], "children": [
+        { "name": "Btn_Delete", "type": "Button", "sprite": "/Game/UMG/Textures/PS_Textures/Common_UI/HighQual/Common_BTN03_Sprite", "sprite_size": [32, 32], "draw": "Box", "margin": 0.4, "children": [
+          { "name": "Txt_Delete", "type": "TextBlock", "text": "DELETE", "size": 12 } ] }
+      ] },
+      { "name": "Grid_Delete_Time", "type": "GridPanel", "box": [0.81, 0.11, 0.95, 0.17], "visibility": "HitTestInvisible", "children": [
+        { "name": "Txt_DeleteTime", "type": "TextBlock", "text": "", "size": 12 } ] },
+      { "name": "Btn_WidgetSwicher", "type": "WidgetSwitcher", "box": [0.69, 0.82, 0.94, 0.92], "children": [
+        { "name": "StartCanvas", "type": "CanvasPanel", "children": [
+          { "name": "BTN_Start", "type": "/Game/UMG/UMGBlueprint/InGame/NewUI/UICommon/Common_Btn01" },
+          { "name": "Txt_Start", "type": "TextBlock", "box": [0.38, 0.25, 1.0, 1.0], "text": "START", "size": 24, "color": [0.05, 0.05, 0.05, 1.0], "visibility": "HitTestInvisible" }
+        ] }
+      ] },
+      { "name": "Fade_Out", "type": "Image", "color": [0.0, 0.0, 0.0, 1.0], "visibility": "Collapsed" },
+      { "name": "SlotClassLoader", "type": "/Game/UMG/UMGBlueprint/Revival/HeroSlot", "box": [0.0, 0.0, 0.01, 0.01], "visibility": "Collapsed" }
+    ] }
+  },
+
+  "/Game/UMG/UMGBlueprint/Revival/HeroSlot": {
+    "_why": "HeroSlotNewWidgetClass of the hero-select screen: one per character slot inside Scroll_Hero.  Button_Select reports the click; the switcher and grids mark an owned hero, an empty slot (+) or a locked one; BTN_Up / BTN_Down move it while changing the order.",
+    "class": "PSHeroSlotNewWidget",
+    "root": { "name": "Size", "type": "SizeBox", "width": 150, "height": 150, "children": [
+      { "name": "Canvas", "type": "CanvasPanel", "children": [
+        { "name": "Button_Select", "type": "Button", "box": [0.3, 0.06, 0.94, 0.94], "sprite": "/Game/UMG/Textures/PS_Textures/Common_UI/HighQual/ICON_SLOT_01_Sprite", "sprite_size": [120, 120] },
+        { "name": "Hero_Mark", "type": "Image", "box": [0.38, 0.16, 0.86, 0.84], "color": [1.0, 1.0, 1.0, 0.0], "visibility": "HitTestInvisible" },
+        { "name": "IconWidgetSwitcher", "type": "WidgetSwitcher", "box": [0.3, 0.06, 0.94, 0.94], "visibility": "HitTestInvisible" },
+        { "name": "Grid_Mark", "type": "GridPanel", "box": [0.3, 0.06, 0.94, 0.94], "visibility": "HitTestInvisible" },
+        { "name": "Grid_NON", "type": "GridPanel", "box": [0.3, 0.06, 0.94, 0.94], "visibility": "HitTestInvisible", "children": [
+          { "name": "Img_Plus", "type": "Image", "sprite": "/Game/UMG/Textures/PS_Textures/Common_UI/HighQual/ICON_PLUS01_Sprite", "sprite_size": [64, 64] } ] },
+        { "name": "Grid_Lock", "type": "GridPanel", "box": [0.3, 0.06, 0.94, 0.94], "visibility": "HitTestInvisible", "children": [
+          { "name": "Img_Lock", "type": "Image", "sprite": "/Game/UMG/Textures/PS_Textures/Common_UI/HighQual/ICON_LOCK01_Sprite", "sprite_size": [64, 64] } ] },
+        { "name": "Delete_Mark", "type": "GridPanel", "box": [0.3, 0.06, 0.94, 0.94], "visibility": "HitTestInvisible" },
+        { "name": "SquadHQ_MissionPanel", "type": "GridPanel", "box": [0.3, 0.06, 0.94, 0.94], "visibility": "HitTestInvisible" },
+        { "name": "BTN_Root", "type": "CanvasPanel", "box": [0.0, 0.1, 0.3, 0.9], "children": [
+          { "name": "BTN_Up", "type": "/Game/UMG/UMGBlueprint/InGame/NewUI/UICommon/Common_ImageBtn_S", "box": [0.0, 0.0, 1.0, 0.45] },
+          { "name": "BTN_Down", "type": "/Game/UMG/UMGBlueprint/InGame/NewUI/UICommon/Common_ImageBtn_S", "box": [0.0, 0.55, 1.0, 1.0] }
+        ] }
+      ] }
+    ] }
+  },
+
+  "/Game/UMG/UMGBlueprint/Revival/TopMostBar": {
+    "_why": "TopMostBar of the hero-select screen (UPSCommonTopMostBar): the back button and the screen title, which the window sets from the string table (UI_BUTTON_HEROSELECT).",
+    "class": "PSCommonTopMostBar",
+    "root": { "name": "Canvas", "type": "CanvasPanel", "children": [
+      { "name": "BackButtonPanel", "type": "CanvasPanel", "box": [0.0, 0.0, 0.16, 1.0], "children": [
+        { "name": "ExitButton", "type": "Button", "sprite": "/Game/UMG/Textures/PS_Textures/Common_UI/HighQual/Common_BTN03_Sprite", "sprite_size": [32, 32], "draw": "Box", "margin": 0.4, "children": [
+          { "name": "Txt_Back", "type": "TextBlock", "text": "<<", "size": 22 } ] }
+      ] },
+      { "name": "NameText", "type": "TextBlock", "box": [0.2, 0.1, 1.0, 1.0], "text": "SELECT HERO", "size": 26, "visibility": "HitTestInvisible" },
+      { "name": "BTN_HelpWeb", "type": "/Game/UMG/UMGBlueprint/InGame/NewUI/UICommon/Common_ImageBtn_S", "box": [0.9, 0.1, 1.0, 0.9], "visibility": "Collapsed" }
+    ] }
+  },
+
+  "/Game/UMG/UMGBlueprint/Revival/TouchArea": {
+    "_why": "TouchWidget of the hero-select screen (UPSWorldMapTouchWidget): the area where dragging turns the 3D hero.  The class reports the touches itself; it declares no child widgets.",
+    "class": "PSWorldMapTouchWidget",
+    "root": { "name": "Canvas", "type": "CanvasPanel" }
+  },
+
+  "/Game/UMG/UMGBlueprint/Revival/ItemStar": {
+    "_why": "Rating_BigStar of the hero-create window (control difficulty).  UPSItemStarWidget::SetData (0x3eb0fcc) shows the first N children of Root and collapses the rest, N = the hero's Difficulty.",
+    "class": "PSItemStarWidget",
+    "root": { "name": "Root", "type": "HorizontalBox", "children": [
+      { "name": "Star1", "type": "Image", "sprite": "/Game/UMG/Textures/PS_Textures/Common_UI/HighQual/ICON_STAR01_Sprite", "sprite_size": [64, 64] },
+      { "name": "Star2", "type": "Image", "sprite": "/Game/UMG/Textures/PS_Textures/Common_UI/HighQual/ICON_STAR01_Sprite", "sprite_size": [64, 64] },
+      { "name": "Star3", "type": "Image", "sprite": "/Game/UMG/Textures/PS_Textures/Common_UI/HighQual/ICON_STAR01_Sprite", "sprite_size": [64, 64] },
+      { "name": "Star4", "type": "Image", "sprite": "/Game/UMG/Textures/PS_Textures/Common_UI/HighQual/ICON_STAR01_Sprite", "sprite_size": [64, 64] },
+      { "name": "Star5", "type": "Image", "sprite": "/Game/UMG/Textures/PS_Textures/Common_UI/HighQual/ICON_STAR01_Sprite", "sprite_size": [64, 64] }
+    ] }
+  },
+
+  "/Game/UMG/UMGBlueprint/Revival/Blank": {
+    "_why": "An empty user widget, for bindings the code needs to exist but that have nothing to show yet (IconFailOver of the hero-create window).",
+    "class": "UserWidget",
+    "package": "/Script/UMG",
+    "root": { "name": "Canvas", "type": "CanvasPanel" }
+  }
+,
+
+  "/Game/UMG/UMGBlueprint/Revival/MessageBox": {
+    "_why": "Dlg_MessageBox (EPSWidgetID 1), the yes/no box: the HUD creates it the first time something asks for one (0x3ba5eb8) and, if the WidgetTable has no row, the request is dropped without a word.  The hero-create button asks for it before sending MSG_CHARACTER_CREATE_C2S (0x423eba0).  UPSMessageBoxDialog uses Caption, DescText, BG, the two buttons and the cancel images; BTN_Price is optional.  The button blueprint is the APK's; its label does not show, hence the texts on top.",
+    "class": "PSMessageBoxDialog",
+    "events": [
+      ["BTN_Ok", "OnClickDelegate", "OnOkButtonPress"],
+      ["BTN_Exit", "OnClickDelegate", "OnCancelButtonPress"],
+      ["CancelButton", "OnClicked", "OnCancelButtonPress"]
+    ],
+    "root": { "name": "MainCanvasPanel", "type": "CanvasPanel", "children": [
+      { "name": "BG", "type": "Image", "color": [0.0, 0.0, 0.0, 0.7] },
+      { "name": "Img_Panel", "type": "Image", "box": [0.28, 0.24, 0.72, 0.76], "sprite": "/Game/UMG/Textures/PS_Textures/Common_UI/HighQual/Common_POPUP03_Sprite", "sprite_size": [256, 128], "draw": "Box", "margin": 0.25, "visibility": "HitTestInvisible" },
+      { "name": "Caption", "type": "TextBlock", "box": [0.3, 0.27, 0.66, 0.36], "text": "", "size": 22, "visibility": "HitTestInvisible" },
+      { "name": "DescText", "type": "RichTextBlock", "box": [0.3, 0.38, 0.7, 0.6], "text": "", "visibility": "HitTestInvisible" },
+      { "name": "CancelButtonBackgroundImage", "type": "Image", "box": [0.675, 0.25, 0.715, 0.33], "color": [0.0, 0.0, 0.0, 0.0], "visibility": "HitTestInvisible" },
+      { "name": "CancelButtonImage", "type": "Image", "box": [0.675, 0.25, 0.715, 0.33], "sprite": "/Game/UMG/Textures/PS_Textures/Common_UI/HighQual/BG_EXIT_Sprite", "sprite_size": [32, 32], "visibility": "HitTestInvisible" },
+      { "name": "CancelButton", "type": "Button", "box": [0.675, 0.25, 0.715, 0.33], "color": [0.0, 0.0, 0.0, 0.0] },
+      { "name": "BTN_Exit", "type": "/Game/UMG/UMGBlueprint/InGame/NewUI/UICommon/Common_Btn01", "box": [0.31, 0.63, 0.49, 0.72] },
+      { "name": "Txt_Exit", "type": "TextBlock", "box": [0.36, 0.65, 0.49, 0.72], "text": "CANCEL", "size": 20, "color": [0.05, 0.05, 0.05, 1.0], "visibility": "HitTestInvisible" },
+      { "name": "BTN_Ok", "type": "/Game/UMG/UMGBlueprint/InGame/NewUI/UICommon/Common_Btn01", "box": [0.51, 0.63, 0.69, 0.72] },
+      { "name": "Txt_Ok", "type": "TextBlock", "box": [0.585, 0.65, 0.69, 0.72], "text": "OK", "size": 20, "color": [0.05, 0.05, 0.05, 1.0], "visibility": "HitTestInvisible" }
+    ] }
+  }
+}

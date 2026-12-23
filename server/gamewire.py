@@ -172,6 +172,14 @@ def _emit_table(buf: bytearray, fields) -> int:
             buf += struct.pack("<I", len(raw)) + raw + b"\0"
         elif kind == "table":
             target = _emit_table(buf, value)
+        elif kind == "bytes":                     # vector de uint8
+            buf += bytes(-len(buf) % 4)
+            target = len(buf)
+            buf += struct.pack("<I", len(value)) + bytes(value)
+        elif kind == "floats":                    # vector de float32
+            buf += bytes(-len(buf) % 4)
+            target = len(buf)
+            buf += struct.pack(f"<I{len(value)}f", len(value), *value)
         elif kind == "vec":                       # vector de tablas
             buf += bytes(-len(buf) % 4)
             target = len(buf)
@@ -188,9 +196,9 @@ def _emit_table(buf: bytearray, fields) -> int:
 def build_table(fields) -> bytes:
     """FlatBuffer cuya tabla raiz es `fields`: [(tipo, valor)] en el orden del esquema.
 
-    tipo: uno de _SCALARS, "str", "table" (valor = otra lista de campos) o "vec" (valor =
-    lista de listas de campos: vector de tablas).  valor None = campo ausente (el lector
-    vera el valor por defecto)."""
+    tipo: uno de _SCALARS, "str", "table" (valor = otra lista de campos), "vec" (valor =
+    lista de listas de campos: vector de tablas), "bytes" (vector de uint8) o "floats" (vector
+    de float32).  valor None = campo ausente (el lector vera el valor por defecto)."""
     buf = bytearray(4)
     struct.pack_into("<I", buf, 0, _emit_table(buf, fields))
     return bytes(buf + bytes(-len(buf) % 4))

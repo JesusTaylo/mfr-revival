@@ -1,0 +1,15 @@
+{
+  "_about": [
+    "Loose data objects that tools/widget_package.py writes from scratch (data_asset) and",
+    "tools/make_table_pak.py puts in the generated pak: one UObject of a native class with",
+    "default values.  \"/Game/Path/Name\": { \"class\": native class, \"props\": {property: value} },",
+    "with the value shapes listed in data_value.  Nothing here is game data.",
+    "",
+    "Empty on purpose.  It held stand-ins for the hero resources (UPSHeroBasicResourceAsset,",
+    "one per HERO_LIST row) until the originals turned up in the APK: /Game/Character/_UASSET/",
+    "PC_<HERO> and PC_<HERO>_001_00, which HERO_LIST.AUTOGEN_ResourcePath and ITEM.AUTOGEN_ICON_PATH",
+    "(data/tables.json) now point at.  The file stays for objects the APK does not carry, such",
+    "as the heroes added after launch.  Checked with the real client: an object with no props",
+    "(the hero-select screen loaded those stand-ins).  Not checked: any object with props."
+  ]
+}
